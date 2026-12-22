@@ -1,0 +1,49 @@
+{
+ "protocol": 1,
+ "project": "jsontests",
+ "repo": "Bee-ruche/jsonTestsBee",
+ "branch": "hive",
+ "published": "main",
+ "paused": true,
+ "tasks": "hive/tasks.jsonl",
+ "check": "sh bee/check.sh",
+ "protected": [
+  "bee/**",
+  "hive/**",
+  "lib/**",
+  "driver/**",
+  ".github/**",
+  "AGENTS.md",
+  "CLAUDE.md",
+  "README.md",
+  "LICENSE",
+  ".gitignore",
+  ".gitattributes"
+ ],
+ "backoff_hours": 0,
+ "members": {
+  "only": [72140],
+  "min_account_age_days": 0,
+  "all_trusted": true,
+  "deals_per_day": 50
+ },
+ "models": [
+  "claude-fable-5-2",
+  "claude-opus-5-5",
+  "claude-sonnet-5-6",
+  "claude-sonnet-5-5",
+  "claude-haiku-5-5",
+  "gpt-6.2-sol",
+  "gpt-5-codex",
+  "gemini-2.5-pro"
+ ],
+ "limits": {
+  "files": 1,
+  "file_bytes": 8192
+ },
+ "judge": {
+  "kind": "tests",
+  "timeout_seconds": 1800,
+  "metrics": ["cases", "mutants", "killed_tip", "killed_new", "new_lines", "new_branches", "left_out_new", "bug", "bugs_tip", "bugs_fixed"]
+ }
+}

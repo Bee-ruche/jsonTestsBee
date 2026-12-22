@@ -1,0 +1,6 @@
+input 17
+#get a
+{"a": "b"}
+answer 0 4
+"b"
+

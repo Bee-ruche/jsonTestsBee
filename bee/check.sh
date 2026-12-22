@@ -1,0 +1,107 @@
+#!/bin/sh
+# The project's check, run inside the sandbox, from the root of the clone. It builds the library and the driver twice,
+# as the judge does: plain, and with AddressSanitizer and UndefinedBehaviorSanitizer. Nothing is written in the tree
+# but the file you name with "case" or "bug".
+#
+#   sh bee/check.sh                     every case of cases/ answered as it says; what each bug file of bugs/ shows
+#   sh bee/check.sh try INPUT           INPUT's answer and status from the plain build, then the sanitized build's
+#   sh bee/check.sh case INPUT NAME     write cases/NAME.case: INPUT and the library's answer to it
+#   sh bee/check.sh bug INPUT NAME      write bugs/NAME.case (the report form), only if the sanitizers report on INPUT
+#
+# INPUT is a file holding the input's bytes and nothing else (make it under /tmp).
+set -u
+export LC_ALL=C
+[ -f lib/json.c ] || { echo "run it from the root of the clone" >&2; exit 2; }
+build=$(mktemp -d) || exit 2
+trap 'rm -rf "$build"' EXIT
+gcc -std=c99 -O0 -Ilib lib/json.c driver/main.c -o "$build/plain" || exit 2
+gcc -std=c99 -O0 -g -fsanitize=address,undefined -fno-sanitize-recover=all -Ilib lib/json.c driver/main.c \
+  -o "$build/sanitized" || exit 2
+export ASAN_OPTIONS=detect_leaks=0:allocator_may_return_null=1:exitcode=86
+export UBSAN_OPTIONS=print_stacktrace=1:exitcode=86
+
+run() { # run BUILD INPUT OUTPUT: sets status
+  timeout 10 "$build/$1" < "$2" > "$3" 2> "$build/errors"
+  status=$?
+}
+
+size() { wc -c < "$1" | tr -d ' '; }
+
+extract() { # extract FILE OUTPUT: the input's bytes of a case or bug file
+  first=$(head -n 1 "$1")
+  count=${first#input }
+  tail -c +$((${#first} + 2)) "$1" | head -c "$count" > "$2"
+}
+
+frame_case() { # frame_case INPUT ANSWER STATUS
+  printf 'input %s\n' "$(size "$1")"
+  cat "$1"
+  printf '\nanswer %s %s\n' "$3" "$(size "$2")"
+  cat "$2"
+  printf '\n'
+}
+
+named() { # named NAME
+  case $1 in
+    ''|*[!a-z0-9_-]*) echo "a name is of lower-case letters, digits, - and _" >&2; exit 2 ;;
+  esac
+}
+
+fits() { # fits FILE: a case file is at most 8192 bytes
+  [ "$(size "$1")" -le 8192 ] || { echo "$1 is $(size "$1") bytes, over the 8192 the judge takes" >&2; exit 1; }
+}
+
+case ${1:-all} in
+  all)
+    failed=0
+    for file in cases/*.case; do
+      [ -f "$file" ] || continue
+      extract "$file" "$build/in"
+      run plain "$build/in" "$build/out"
+      frame_case "$build/in" "$build/out" "$status" > "$build/again"
+      if cmp -s "$file" "$build/again"; then echo "ok   $file"; else echo "FAIL $file (status $status)"; failed=1; fi
+      run sanitized "$build/in" "$build/out"
+      [ "$status" != 86 ] || { echo "FAIL $file: the sanitizers report on it"; failed=1; }
+    done
+    for file in bugs/*.case; do
+      [ -f "$file" ] || continue
+      extract "$file" "$build/in"
+      run sanitized "$build/in" "$build/out"
+      if [ "$status" = 86 ]; then echo "shows $file"; else echo "quiet $file (status $status)"; fi
+    done
+    exit $failed
+    ;;
+  try)
+    [ -f "${2:-}" ] || { echo "usage: sh bee/check.sh try INPUT" >&2; exit 2; }
+    run plain "$2" "$build/out"
+    echo "plain build: status $status, $(size "$build/out") bytes of answer (the judge takes 4096 at most for a case):"
+    head -c 4096 "$build/out"
+    run sanitized "$2" "$build/out"
+    echo "sanitized build: status $status"
+    cat "$build/errors"
+    ;;
+  case)
+    [ -f "${2:-}" ] && [ $# -eq 3 ] || { echo "usage: sh bee/check.sh case INPUT NAME" >&2; exit 2; }
+    named "$3"
+    run plain "$2" "$build/out"
+    [ "$status" -le 63 ] || { echo "the run ended with status $status: no answer a case may expect" >&2; exit 1; }
+    [ "$(size "$build/out")" -le 4096 ] || { echo "the answer is over 4096 bytes" >&2; exit 1; }
+    frame_case "$2" "$build/out" "$status" > "$build/new"
+    fits "$build/new"
+    cp "$build/new" "cases/$3.case" && echo "written: cases/$3.case (status $status)"
+    ;;
+  bug)
+    [ -f "${2:-}" ] && [ $# -eq 3 ] || { echo "usage: sh bee/check.sh bug INPUT NAME" >&2; exit 2; }
+    named "$3"
+    run sanitized "$2" "$build/out"
+    [ "$status" = 86 ] || { echo "the sanitizers report nothing on it (status $status): no bug file" >&2; exit 1; }
+    cat "$build/errors"
+    { printf 'input %s\n' "$(size "$2")"; cat "$2"; printf '\nreport\n'; } > "$build/new"
+    fits "$build/new"
+    cp "$build/new" "bugs/$3.case" && echo "written: bugs/$3.case (read the report: the judge takes one in lib/ alone)"
+    ;;
+  *)
+    echo "usage: sh bee/check.sh [try INPUT | case INPUT NAME | bug INPUT NAME]" >&2
+    exit 2
+    ;;
+esac

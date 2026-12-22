@@ -1,0 +1,5 @@
+input 26
+{"a": [true, false, null]}
+answer 0 24
+{"a":[true,false,null]}
+

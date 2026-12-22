@@ -1,0 +1,133 @@
+# A tests project's own check of its judge, on each pull request and each push to its two branches
+# (docs/tests-judge.md, "The project's judge check"): the hive's tests judge at the commit the project's run names, the
+# tip asked of itself as the run asks it (the library and its mutants built, the tip's cases played: does the machine
+# work, and are the tip's cases sound?), and a known failure refused. A reference for the architect of a project whose
+# judge.kind is "tests": copy it to the project's .github/workflows/judge-check.yml, write the project's two branches
+# under push, keep its forty zeros until the pin (the architect's guide, section 7, step 2, writes the same commit here
+# and in both uses lines of hive.yml at once), write under bee/judge/known-failure/ one new case file, at its path in
+# the folder of the cases (bee/judge/known-failure/cases/<name>.case, laid over the tip), in the one form the judge
+# reads and whose expected answer is not the library's, and in bee/judge/known-failure.reason words the judge's reason
+# for refusing it holds ("its expected answer is not the library's"), and add the project's own checks as more steps
+# written the same way.
+# The judge is given what the hive's run gives it: judge.timeout_seconds less the 120 seconds the hive keeps for its
+# own copies and checks (REFERENCE_MARGIN). Every check fails the job, as in examples/project/.github/workflows/judge-check.yml:
+# - every step runs under bash, and its first line is set -euo pipefail;
+# - never set +e, || true, || : or continue-on-error;
+# - a step that expects a refusal keeps the code (code=0, then the command followed by || code=$?) and fails unless
+#   it is the code expected;
+# - a command's output read through <(...) or a pipe's first command fails nothing under set -e: write it to a file.
+# The judge mounts memory file systems (sudo -n, as a hosted runner has) and starts its play containers as root with
+# SETUID and SETGID alone (docs/tests-judge.md, "Who writes what").
+# It holds no secret, reads only (contents: read, and no checkout keeps a credential), and names each action by a
+# commit. It runs the pull request's own copy of itself: it tells mistakes, it does not guard against a pull request
+# that changes it (who merges reads that). tools/hive/test_hive.py (TestTheTestsJudgeCheckExample) holds this example.
+name: Judge check
+on:
+  pull_request:
+  push:
+    branches:
+      - main
+      - hive
+permissions:
+  contents: read
+concurrency:
+  group: judge-check-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  judge:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          path: project
+          persist-credentials: false
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          repository: Bee-ruche/hive
+          ref: "66b7b4328b10896d8d63e772b214cf03ed3e3e51"
+          path: protocol
+          persist-credentials: false
+      - name: The judge is the one the project's run names
+        run: |
+          set -euo pipefail
+          judged="$(git -C protocol rev-parse HEAD)"
+          runs="$(sed -n 's|^ *uses: Bee-ruche/hive/\.github/workflows/run\.yml@\([0-9a-f]\{40\}\)$|\1|p' project/.github/workflows/hive.yml)"
+          next="$(sed -n 's|^ *uses: Bee-ruche/hive/\.github/workflows/next\.yml@\([0-9a-f]\{40\}\)$|\1|p' project/.github/workflows/hive.yml)"
+          echo "this check judges with Bee-ruche/hive at $judged; hive.yml runs $runs, and asks for the next run at $next"
+          if [ "$judged" != "$runs" ] || [ "$judged" != "$next" ]; then
+            echo "::error::move this workflow's judge and both of hive.yml's commits together"
+            exit 1
+          fi
+      - name: The tip, written out without its repository
+        run: |
+          set -euo pipefail
+          mkdir tip
+          git -C project archive HEAD > tip.tar
+          tar -x -C tip -f tip.tar
+      - name: What the hive gives the judge (the time of a judgement, less what the hive keeps; the folder of the cases)
+        run: |
+          set -euo pipefail
+          python3 -I -B - "$GITHUB_WORKSPACE/protocol" tip > given.txt <<'EOF'
+          import json, os, sys
+          sys.path.insert(0, sys.argv[1] + "/tools/hive")
+          import hive
+          with open(sys.argv[2] + "/hive/project.json", encoding="utf-8") as f:
+              judge = json.load(f).get("judge", {})
+          with open(sys.argv[2] + "/bee/tests/project.json", encoding="utf-8") as f:
+              cases = json.load(f)["cases"]
+          root = sys.argv[2] + "/bee/judge/known-failure"
+          held = sorted(os.path.relpath(os.path.join(folder, name), root) for folder, _, names in os.walk(root) for name in names)
+          for value in (cases, *held):  # (given.txt holds one value a line: none may hold a line break, nor any other control character)
+              if not isinstance(value, str) or not value.isprintable():
+                  sys.exit(f"{value!r} (the manifest's cases, or a file under bee/judge/known-failure/): not one line of printable characters")
+          if len(held) != 1 or not held[0].startswith(cases + "/") or not held[0].endswith(".case"):
+              sys.exit(f"bee/judge/known-failure/ holds {held}: not exactly one case file under {cases}/")
+          print("budget", max(1, int(judge.get("timeout_seconds", 3600)) - hive.REFERENCE_MARGIN))
+          print("cases", cases)
+          print("known", held[0])
+          EOF
+          cat given.txt
+      - name: The judge's image (with network; the hive's own Dockerfile, nothing of the project)
+        run: |
+          set -euo pipefail
+          python3 -B protocol/tools/judge/tests/tests.py --tip "$GITHUB_WORKSPACE/tip" --image-only
+      - name: The machine works for the tip, as the run asks it (the project's code runs only in the judge's containers)
+        run: |
+          set -euo pipefail
+          budget="$(sed -n 's/^budget //p' given.txt)"
+          cases="$(sed -n 's/^cases //p' given.txt)"
+          code=0
+          python3 -B protocol/tools/judge/tests/tests.py --tip tip --task-file "$cases/judge-check.case" --budget "$budget" --tip-itself --json itself.json < /dev/null || code=$?
+          if [ "$code" -ne 0 ]; then
+            echo "::error::the machine does not work for the tip, or a case of the tip's is not sound (code $code)"
+            exit 1
+          fi
+      - name: A known failure is refused (bee/judge/known-failure/, laid over the tip, is a candidate the judge must refuse)
+        run: |
+          set -euo pipefail
+          budget="$(sed -n 's/^budget //p' given.txt)"
+          known="$(sed -n 's/^known //p' given.txt)"
+          cp -R tip refused
+          cp -R tip/bee/judge/known-failure/. refused/
+          code=0
+          python3 -B protocol/tools/judge/tests/tests.py --tip tip --candidate refused --task-file "$known" --budget "$budget" --json refused.json || code=$?
+          if [ "$code" -ne 1 ]; then
+            echo "::error::the known failure was not refused (code $code; the judge refuses with 1)"
+            exit 1
+          fi
+          python3 -I -B - refused.json tip/bee/judge/known-failure.reason <<'EOF'
+          import json, sys
+          with open(sys.argv[1], encoding="utf-8") as f:
+              report = json.load(f)
+          with open(sys.argv[2], encoding="utf-8") as f:
+              expected = f.read().strip()
+          print("the judge's reason:", report.get("reason"))
+          if report.get("code") != 1 or not expected or expected not in str(report.get("reason", "")):
+              sys.exit(f"the known failure was not refused for its own reason, which {sys.argv[2]} says: {expected!r}")
+          print("the known failure was refused for its own reason, as it must be")
+          EOF

@@ -1,0 +1,5 @@
+input 5
+[1 2]
+answer 1 27
+error unexpected-byte at 3
+
