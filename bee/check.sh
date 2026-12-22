@@ -17,8 +17,10 @@ trap 'rm -rf "$build"' EXIT
 gcc -std=c99 -O0 -Ilib lib/json.c driver/main.c -o "$build/plain" || exit 2
 gcc -std=c99 -O0 -g -fsanitize=address,undefined -fno-sanitize-recover=all -Ilib lib/json.c driver/main.c \
   -o "$build/sanitized" || exit 2
-export ASAN_OPTIONS=detect_leaks=0:allocator_may_return_null=1:exitcode=86
-export UBSAN_OPTIONS=print_stacktrace=1:exitcode=86
+# The options the judge gives its sanitized build.
+OPTIONS=exitcode=86:halt_on_error=1:print_stacktrace=1
+export ASAN_OPTIONS=detect_leaks=0:abort_on_error=0:allocator_may_return_null=1:handle_abort=0:$OPTIONS
+export UBSAN_OPTIONS=$OPTIONS
 
 run() { # run BUILD INPUT OUTPUT: sets status
   timeout 10 "$build/$1" < "$2" > "$3" 2> "$build/errors"
@@ -88,6 +90,7 @@ case ${1:-all} in
     [ "$(size "$build/out")" -le 4096 ] || { echo "the answer is over 4096 bytes" >&2; exit 1; }
     frame_case "$2" "$build/out" "$status" > "$build/new"
     fits "$build/new"
+    mkdir -p cases
     cp "$build/new" "cases/$3.case" && echo "written: cases/$3.case (status $status)"
     ;;
   bug)
@@ -98,6 +101,7 @@ case ${1:-all} in
     cat "$build/errors"
     { printf 'input %s\n' "$(size "$2")"; cat "$2"; printf '\nreport\n'; } > "$build/new"
     fits "$build/new"
+    mkdir -p bugs
     cp "$build/new" "bugs/$3.case" && echo "written: bugs/$3.case (read the report: the judge takes one in lib/ alone)"
     ;;
   *)

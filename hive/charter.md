@@ -12,6 +12,8 @@ A first pilot of the hive's `tests` judge, on a trial library. Not for use elsew
 
 ## Where the work is (22 December 2026)
 
+- `hive measure` was not run (the architect's machine is Windows): `build_seconds` 300 and `play_seconds` 600 are the
+  kind's usual bounds, not measured ones.
 - `lib/json.c` and three starting cases: literals in an array and an object, a missing comma, one `#get` of a member.
   Numbers, escapes, surrogates, UTF-8, depth, most error codes and arrays reached by `#get` are not pinned.
 - The judge was tried on this library: about 5 s a judgement, 401 mutants, 50 of them stillborn.
