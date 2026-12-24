@@ -22,8 +22,8 @@ OPTIONS=exitcode=86:halt_on_error=1:print_stacktrace=1
 export ASAN_OPTIONS=detect_leaks=0:abort_on_error=0:allocator_may_return_null=1:handle_abort=0:$OPTIONS
 export UBSAN_OPTIONS=$OPTIONS
 
-run() { # run BUILD INPUT OUTPUT: sets status
-  timeout 10 "$build/$1" < "$2" > "$3" 2> "$build/errors"
+run() { # run BUILD INPUT OUTPUT: sets status; bounded in time (124 or 137) and in what it writes (153)
+  ( ulimit -c 0; ulimit -f 4096; exec timeout -k 2 10 "$build/$1" < "$2" > "$3" 2> "$build/errors" )
   status=$?
 }
 
@@ -43,10 +43,12 @@ frame_case() { # frame_case INPUT ANSWER STATUS
   printf '\n'
 }
 
-named() { # named NAME
-  case $1 in
-    ''|*[!a-z0-9_-]*) echo "a name is of lower-case letters, digits, - and _" >&2; exit 2 ;;
+named() { # named FOLDER NAME: a name the judge takes, that no file of the folder has
+  case $2 in
+    ''|[!a-z0-9]*|*[!a-z0-9_-]*) echo "a name is of lower-case letters, digits, - and _, a letter or a digit first" >&2; exit 2 ;;
   esac
+  [ ${#2} -le 64 ] || { echo "a name is 64 characters at most" >&2; exit 2; }
+  [ ! -e "$1/$2.case" ] || { echo "$1/$2.case exists already: take another name" >&2; exit 2; }
 }
 
 fits() { # fits FILE: a case file is at most 8192 bytes
@@ -84,18 +86,20 @@ case ${1:-all} in
     ;;
   case)
     [ -f "${2:-}" ] && [ $# -eq 3 ] || { echo "usage: sh bee/check.sh case INPUT NAME" >&2; exit 2; }
-    named "$3"
+    named cases "$3"
     run plain "$2" "$build/out"
     [ "$status" -le 63 ] || { echo "the run ended with status $status: no answer a case may expect" >&2; exit 1; }
     [ "$(size "$build/out")" -le 4096 ] || { echo "the answer is over 4096 bytes" >&2; exit 1; }
     frame_case "$2" "$build/out" "$status" > "$build/new"
     fits "$build/new"
+    run sanitized "$2" "$build/again"
+    [ "$status" != 86 ] || { echo "the sanitizers report on it: no case the judge takes (a bug file, if your task asks for one)" >&2; exit 1; }
     mkdir -p cases
-    cp "$build/new" "cases/$3.case" && echo "written: cases/$3.case (status $status)"
+    cp "$build/new" "cases/$3.case" && echo "written: cases/$3.case"
     ;;
   bug)
     [ -f "${2:-}" ] && [ $# -eq 3 ] || { echo "usage: sh bee/check.sh bug INPUT NAME" >&2; exit 2; }
-    named "$3"
+    named bugs "$3"
     run sanitized "$2" "$build/out"
     [ "$status" = 86 ] || { echo "the sanitizers report nothing on it (status $status): no bug file" >&2; exit 1; }
     cat "$build/errors"

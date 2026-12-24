@@ -6,13 +6,17 @@ file and nothing else: a case in `cases/`, or a bug file in `bugs/`. You change 
 
 ## Trying an input
 
-Run everything inside the project's sandbox, at the root of the clone. Make the input under `/tmp`, byte for byte
-(`printf` is enough), then:
+Run everything inside the project's sandbox, at the root of the clone. Its `/tmp` is emptied after each command, so make
+the input, byte for byte, and use it in one command:
 
-    sh bee/check.sh try /tmp/in             what the plain build and the sanitized build answer
-    sh bee/check.sh case /tmp/in my-name    writes cases/my-name.case: the input and the library's answer
-    sh bee/check.sh bug /tmp/in my-name     writes bugs/my-name.case, only if the sanitizers report
-    sh bee/check.sh                         replays the cases and the bug files of the tree
+    bee/sandbox/sans-docker.sh sh -c 'printf %s "[1]" > /tmp/in && sh bee/check.sh try /tmp/in'
+    bee/sandbox/sans-docker.sh sh -c 'printf %s "[1]" > /tmp/in && sh bee/check.sh case /tmp/in my-name'
+    bee/sandbox/sans-docker.sh sh -c 'printf %s "[1]" > /tmp/in && sh bee/check.sh bug /tmp/in my-name'
+    bee/sandbox/sans-docker.sh sh bee/check.sh
+
+The first shows what the plain build and the sanitized build answer; the second writes `cases/my-name.case`, the input
+and the library's answer; the third writes `bugs/my-name.case`, only if the sanitizers report; the last replays the
+cases and the bug files of the tree.
 
 Use the name your task gives.
 
