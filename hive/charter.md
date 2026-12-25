@@ -10,21 +10,24 @@ A first pilot of the hive's `tests` judge, on a trial library. Not for use elsew
 - The right to publish: the library was written for this pilot, under the MIT licence (`LICENSE`).
 - Who takes part: by invitation, the architect's account alone.
 
-## Where the work is (22 December 2026)
+## Where the work is (25 December 2026)
 
 - `hive measure` was not run (the architect's machine is Windows): `build_seconds` 300 and `play_seconds` 600 are the
   kind's usual bounds, not measured ones.
-- `lib/json.c` and three starting cases: literals in an array and an object, a missing comma, one `#get` of a member.
-  Numbers, escapes, surrogates, UTF-8, depth, most error codes and arrays reached by `#get` are not pinned.
+- `lib/json.c`, three starting cases (literals in an array and an object, a missing comma, one `#get` of a member) and a
+  first accepted one, on numbers. Escapes, surrogates, UTF-8, depth, most error codes and arrays reached by `#get` are
+  not pinned.
 - The judge was tried on this library: about 5 s a judgement, 401 mutants, 50 of them stillborn.
 - Bugs: about 220 million short random inputs (under about 400 bytes, some with failing allocations) showed none under
   AddressSanitizer and UndefinedBehaviorSanitizer. Not reached by that: large inputs, buffer growth, the driver's
-  `#get` path. Nobody knows whether there is a bug.
+  `#get` path. A reading of the library on 25 December 2026 found none either: larger inputs run the same code as short
+  ones within the 8192 bytes a file may hold, and both accessors are bounds-checked. That proves nothing, but a task
+  that asks for a bug here would most likely cost a volunteer their try: both are closed.
 
 ## Directions, in order
 
 1. Cases, each on a part of the library of its own.
-2. Bugs, two tasks open at most, each on a part of its own.
+2. Bugs: none asked for while nothing says where one may be. The bugs level stays on.
 
 ## Never a task
 
