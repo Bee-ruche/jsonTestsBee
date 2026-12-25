@@ -16,7 +16,8 @@ the input, byte for byte, and use it in one command:
 
 The first shows what the plain build and the sanitized build answer; the second writes `cases/my-name.case`, the input
 and the library's answer; the third writes `bugs/my-name.case`, only if the sanitizers report; the last replays the
-cases and the bug files of the tree.
+cases and the bug files of the tree. Where the sandbox may not write in those folders (Docker Desktop), the second and
+the third show the file, with its sum, for you to write with your editor.
 
 Use the name your task gives.
 
