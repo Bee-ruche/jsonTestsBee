@@ -24,7 +24,7 @@ jobs:
     permissions:
       contents: write
       actions: read
-    uses: Bee-ruche/hive/.github/workflows/run.yml@66b7b4328b10896d8d63e772b214cf03ed3e3e51
+    uses: Bee-ruche/hive/.github/workflows/run.yml@aaafb926fc39b9b6cb8efb412cd3b91cbc12b222
   next:
     # The project's next run, asked for by this one once it ends, whatever it did, unless a person cancelled it: about
     # every next_minutes (10 to 180) counted from this run's start, never sooner, and none while another run waits or
@@ -36,6 +36,6 @@ jobs:
     if: ${{ !cancelled() && github.ref == 'refs/heads/main' }}
     permissions:
       actions: write
-    uses: Bee-ruche/hive/.github/workflows/next.yml@66b7b4328b10896d8d63e772b214cf03ed3e3e51
+    uses: Bee-ruche/hive/.github/workflows/next.yml@aaafb926fc39b9b6cb8efb412cd3b91cbc12b222
     with:
       next_minutes: 20
