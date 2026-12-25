@@ -8,6 +8,9 @@
 #   sh bee/check.sh case INPUT NAME     write cases/NAME.case: INPUT and the library's answer to it
 #   sh bee/check.sh bug INPUT NAME      write bugs/NAME.case (the report form), only if the sanitizers report on INPUT
 #
+# Where the sandbox may not write in cases/ or bugs/ (Docker Desktop), "case" and "bug" show the file to write, and end
+# with 3.
+#
 # INPUT is a file holding the input's bytes and nothing else (make it under /tmp).
 set -u
 export LC_ALL=C
@@ -55,6 +58,19 @@ fits() { # fits FILE: a case file is at most 8192 bytes
   [ "$(size "$1")" -le 8192 ] || { echo "$1 is $(size "$1") bytes, over the 8192 the judge takes" >&2; exit 1; }
 }
 
+keep() { # keep FOLDER NAME: $build/new becomes FOLDER/NAME.case, or is shown where the sandbox may not write there
+  mkdir -p "$1" 2> /dev/null
+  if cp "$build/new" "$1/$2.case" 2> /dev/null; then echo "written: $1/$2.case"; return 0; fi
+  echo "NOT written: this sandbox may not write in $1/. Write $1/$2.case yourself, with your file editor: exactly the"
+  echo "$(size "$build/new") bytes between the two marks, the line feed of the last line included (sha256 $(sha256sum < "$build/new" | cut -d" " -f1));"
+  echo "then: sha256sum $1/$2.case, in the sandbox, says whether it holds them."
+  if LC_ALL=C grep -q "[^ -~]" "$build/new"; then
+    echo "It holds bytes other than printable ASCII, which an editor may change: if the sum differs, choose another input."
+  fi
+  echo "----- begin"; cat "$build/new"; echo "----- end"
+  return 3
+}
+
 case ${1:-all} in
   all)
     failed=0
@@ -94,8 +110,7 @@ case ${1:-all} in
     fits "$build/new"
     run sanitized "$2" "$build/again"
     [ "$status" != 86 ] || { echo "the sanitizers report on it: no case the judge takes (a bug file, if your task asks for one)" >&2; exit 1; }
-    mkdir -p cases
-    cp "$build/new" "cases/$3.case" && echo "written: cases/$3.case"
+    keep cases "$3" || exit 3
     ;;
   bug)
     [ -f "${2:-}" ] && [ $# -eq 3 ] || { echo "usage: sh bee/check.sh bug INPUT NAME" >&2; exit 2; }
@@ -105,8 +120,8 @@ case ${1:-all} in
     cat "$build/errors"
     { printf 'input %s\n' "$(size "$2")"; cat "$2"; printf '\nreport\n'; } > "$build/new"
     fits "$build/new"
-    mkdir -p bugs
-    cp "$build/new" "bugs/$3.case" && echo "written: bugs/$3.case (read the report: the judge takes one in lib/ alone)"
+    echo "(read the report above: the judge takes one in lib/ alone)"
+    keep bugs "$3" || exit 3
     ;;
   *)
     echo "usage: sh bee/check.sh [try INPUT | case INPUT NAME | bug INPUT NAME]" >&2
