@@ -4,7 +4,7 @@
  "repo": "Bee-ruche/jsonTestsBee",
  "branch": "hive",
  "published": "main",
- "paused": true,
+ "paused": false,
  "tasks": "hive/tasks.jsonl",
  "check": "sh bee/check.sh",
  "protected": [
