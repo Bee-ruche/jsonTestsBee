@@ -23,21 +23,20 @@
 # <path>.created-in-sandbox.XXXXXX when the command ends (status 125 if that fails).
 #
 # Usage: bee/sandbox/sans-docker.sh <command> [arguments…]
-#   e.g. bee/sandbox/sans-docker.sh make -C bee differentiel
+#   e.g. bee/sandbox/sans-docker.sh sh bee/check.sh
 #        bee/sandbox/sans-docker.sh bash          (a session: no job control, Ctrl-C ends it)
 #
 # The work tree is the folder this launcher sits in (<work tree>/bee/sandbox/): git is not asked.
 # Needs bash, util-linux 2.33 or later, coreutils 8.31 or later, findutils, and user namespaces
 # (unshare --user).
-# It is not a virtual machine: it guards what AGENTS.md lists.
+# It is not a virtual machine: it guards what the lines above list.
 # This script itself runs on your machine, outside the sandbox, and takes nothing from the work tree nor
 # from the caller's settings: bash is named by its path and started with -p (it reads no file named by
 # BASH_ENV and no function of the environment), and the tools are found in the system's own folders.
 set -euo pipefail
 PATH=/usr/sbin:/usr/bin:/sbin:/bin
 
-# Paths of the work tree that the command can read but neither change nor create. Of bee/, its tracked tooling: its
-# build and result folders stay writable (construction/, corpus/donnees/, the fuzzing's outputs, new folders of resultats/).
+# Paths of the work tree that the command can read but neither change nor create (cases/ and bugs/ stay writable).
 guarded=(.git .github .claude .mcp.json AGENTS.md CLAUDE.md README.md LICENSE .gitignore .gitattributes bee hive lib driver)
 
 refuse() { echo "bee-sandbox: $*: the command was NOT run." >&2; exit 125; }
