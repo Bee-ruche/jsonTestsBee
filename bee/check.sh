@@ -11,7 +11,28 @@
 # Where the sandbox may not write in cases/ or bugs/ (Docker Desktop), "case" and "bug" show the file to write, and end
 # with 3.
 #
-# INPUT is a file holding the input's bytes and nothing else (make it under /tmp).
+# INPUT is a file holding the input's bytes and nothing else. The sandbox's /tmp is emptied after each command: make the
+# file there and use it in one command. For instance, with the input of cases/missing-comma.case ("try" writes nothing):
+#
+#   bee/sandbox/sans-docker.sh sh -c 'printf %s "[1 2]" > /tmp/in && sh bee/check.sh try /tmp/in'
+#
+# then the same with your own input, and with "case" or "bug" and the name your task gives.
+#
+# Two ways to type an input inside sh -c '...', between double quotes; in both, \" is a quote:
+#   - as words, for text: printf %s "<text>" writes the text and no line feed after it, and
+#     printf "%s\n%s" "#get a" "<text>" a "#get" line, then the text. \t or \u0041 stay as they are, the escapes JSON
+#     reads; a backslash that a quote or another backslash follows is typed twice, as each of the two is: JSON's \"
+#     and \\ are typed \\\" and \\\\. An input that holds a dollar sign, a backquote or a single quote is typed the
+#     other way;
+#   - as one format, for any byte: printf "...\303\251...". \n is a line feed and \303 a byte in octal, written with
+#     three digits; a backslash of the input is typed \\\\ (so JSON's \u0041 is \\\\u0041), a percent sign %%, a
+#     single quote \047, a dollar sign \044, a backquote \140.
+# Neither adds a line feed at the end: one written there is a byte of the input, as any other. To see the bytes made:
+# od -c /tmp/in, in the same command.
+#
+# A quick look, not the judge: it measures neither the lines and branches covered nor the mutants killed, does not
+# count "steps" (bee/tests/project.json), does not compare what the two builds answer, and does not look for INPUT
+# among the tree's cases. A case it writes may still be refused.
 set -u
 export LC_ALL=C
 [ -f lib/json.c ] || { echo "run it from the root of the clone" >&2; exit 2; }
@@ -51,7 +72,7 @@ named() { # named FOLDER NAME: a name the judge takes, that no file of the folde
     ''|[!a-z0-9]*|*[!a-z0-9_-]*) echo "a name is of lower-case letters, digits, - and _, a letter or a digit first" >&2; exit 2 ;;
   esac
   [ ${#2} -le 64 ] || { echo "a name is 64 characters at most" >&2; exit 2; }
-  [ ! -e "$1/$2.case" ] || { echo "$1/$2.case exists already: take another name" >&2; exit 2; }
+  [ ! -e "$1/$2.case" ] || { echo "$1/$2.case exists already: keep the name your task gives; if the file is your own earlier try, remove it first" >&2; exit 2; }
 }
 
 fits() { # fits FILE: a case file is at most 8192 bytes
