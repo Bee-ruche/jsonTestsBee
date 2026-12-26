@@ -11,7 +11,9 @@ that there is a bug, or that one will be fixed by a given date.
 - `lib/json.c`, `lib/json.h`: a small JSON (RFC 8259) reader and writer, C99, standard library only.
 - `driver/main.c`: reads JSON on its standard input and prints its canonical form. A first line `#get <path>` asks for
   one value.
-- `cases/`: inputs and the answers the library gives. `bugs/`: inputs on which a bug shows.
-- `bee/`, `hive/`: the hive's settings, tasks, judge manifest and sandbox. `AGENTS.md`: how to work here.
+- `cases/`: inputs and the answers the library gives. `bugs/`: inputs on which a bug shows (none yet: the first one
+  makes the folder).
+- `bee/`, `hive/`: the hive's settings, tasks, judge manifest and sandbox. `AGENTS.md`: how to work here, for an
+  assistant outside the hive; a hive bee does not read it: its task and the head of `bee/check.sh` say how.
 
 Participation is by invitation. MIT licence (`LICENSE`).

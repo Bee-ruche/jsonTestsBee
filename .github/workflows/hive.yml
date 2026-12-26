@@ -1,7 +1,7 @@
 # The hive's run in a project's own repository, asked for three times an hour (GitHub drops most scheduled runs:
 # docs/hosting.md in Bee-ruche/hive, "GitHub starts it when it can") and, after each run, by the run itself (the job
 # next, "The next run, asked for by the run"). Copied to the project's .github/workflows/hive.yml, on its default
-# branch, with the commit of both uses lines written by the commit of Bee-ruche/hive's main that the project
+# branch, with the forty zeros of both uses lines replaced by the commit of Bee-ruche/hive's main that the project
 # runs (forty zeros name no commit, and nothing runs until one is written there), and the branch of both if lines set
 # to the project's default branch. The run is the reusable workflow at that commit: its four jobs, their timeouts and
 # what each may do are written there, and each refuses to run unless it is at a commit of its own repository's main,
