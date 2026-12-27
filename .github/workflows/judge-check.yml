@@ -131,3 +131,48 @@ jobs:
               sys.exit(f"the known failure was not refused for its own reason, which {sys.argv[2]} says: {expected!r}")
           print("the known failure was refused for its own reason, as it must be")
           EOF
+
+  # What a worker runs before it pushes: bee/check.sh, in the workers' sandbox, started as the hive's launcher starts it
+  # (tools/hive/local.sh: no network, a read-only root, its bounds, a /tmp of its own, a user that is not root). What
+  # this check refuses, every worker is told to change, so it must pass on the tip; and the case it writes is held to one
+  # the tip holds, byte for byte. In a job of its own, beside the judge's: nobody waits longer for it.
+  worker:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          path: project
+          persist-credentials: false
+      - name: The workers' sandbox's image (with network; the project's own Dockerfile)
+        run: |
+          set -euo pipefail
+          docker build -q -t worker-sandbox project/bee/sandbox
+      - name: A worker's own check passes on the tip, and writes a case as the tip holds it
+        run: |
+          set -euo pipefail
+          mkdir tip input
+          git -C project archive HEAD > tip.tar
+          tar -x -C tip -f tip.tar
+          known="$(python3 -I -B - tip/cases input/in <<'EOF'
+          import glob, sys
+          known = sorted(glob.glob(sys.argv[1] + "/*.case"))[0]
+          with open(known, "rb") as f:
+              first, rest = f.read().split(b"\n", 1)  # (its first line: input, and the input's number of bytes)
+          with open(sys.argv[2], "wb") as f:
+              f.write(rest[:int(first.split()[1])])
+          print(known)
+          EOF
+          )"
+          docker run --rm --init --network none --read-only --cap-drop ALL --security-opt no-new-privileges \
+            --pids-limit 512 --cpus 2 --memory 2g --memory-swap 2g --user "$(id -u):$(id -g)" \
+            -e HOME=/tmp/home -e LANG=C.UTF-8 --tmpfs /tmp:rw,exec,mode=1777,size=1g -w /work \
+            --mount type=bind,source="$PWD/tip",target=/work,readonly \
+            --mount type=bind,source="$PWD/tip/cases",target=/work/cases \
+            --mount type=bind,source="$PWD/input",target=/input,readonly \
+            worker-sandbox sh -c 'sh bee/check.sh && sh bee/check.sh case /input/in worker-check'
+          cmp "$known" tip/cases/worker-check.case
+          echo "the case written from the input of $known is $known, byte for byte"
