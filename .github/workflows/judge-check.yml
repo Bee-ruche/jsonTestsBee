@@ -100,21 +100,22 @@ jobs:
           wait "$!"  # (its end is the sandbox's build's: one that failed fails the step)
       # What a worker runs before it pushes (hive/project.json's check), in the workers' sandbox, with the options the hive's
       # launcher gives it (tools/hive/local.sh: no network, a read-only root, its bounds, a /tmp of its own, a user that is
-      # not root, bee/ and hive/ read-only). What this check refuses, every worker is told to change, so it must pass on
-      # the tip; and the case bee/check.sh writes from the input of the tip's first case is held to that case.
+      # not root, bee/, hive/ and .git read-only). What this check refuses, every worker is told to change, so it must pass
+      # on the tip; and the case bee/check.sh writes from the input of the tip's first case is held to that case.
       - name: The workers' own check passes on the tip, and writes a case as the tip holds it
         run: |
           set -euo pipefail
           mkdir input
-          cp -R tip worker
+          cp -R project worker  # (the checkout: a worker's clone has its .git)
           python3 -I -B - > worker.txt <<'EOF'
-          import json, pathlib, sys
+          import json, pathlib, re, sys
           tip = pathlib.Path("tip")
           check = json.loads((tip / "hive/project.json").read_text(encoding="utf-8")).get("check", "")
           cases = json.loads((tip / "bee/tests/project.json").read_text(encoding="utf-8"))["cases"]
-          for value in (check, cases):  # (worker.txt holds one value a line)
-              if not value or not value.isprintable():
-                  sys.exit(f"{value!r} (hive/project.json's check, or the manifest's cases): not one line of printable characters")
+          if not re.fullmatch(r"[ -~]{0,200}", check):  # (what the hive takes of a command: worker.txt holds one value a line)
+              sys.exit(f"hive/project.json's check: not one line of printable ASCII, 200 characters at most: {check!r}")
+          if not cases.isprintable():
+              sys.exit(f"the manifest's cases: not one line of printable characters: {cases!r}")
           for known in sorted(path for path in (tip / cases).glob("*.case") if not path.name.startswith("."))[:1]:
               first, rest = known.read_bytes().split(b"\n", 1)  # (its first line: input, and the input's number of bytes)
               pathlib.Path("known.case").write_bytes(known.read_bytes())
@@ -124,6 +125,10 @@ jobs:
           EOF
           check="$(sed -n 1p worker.txt)"
           cases="$(sed -n 2p worker.txt)"
+          if [ -z "$check" ]; then
+            echo "hive/project.json names no check: the workers run none, so nothing is run here"
+            exit 0
+          fi
           sandbox() {
             docker run --rm --init --network none --read-only --cap-drop ALL --security-opt no-new-privileges \
               --pids-limit 512 --cpus 2 --memory 2g --memory-swap 2g --user "$(id -u):$(id -g)" \
@@ -131,6 +136,7 @@ jobs:
               --mount type=bind,source="$PWD/worker",target=/work \
               --mount type=bind,source="$PWD/worker/bee",target=/work/bee,readonly \
               --mount type=bind,source="$PWD/worker/hive",target=/work/hive,readonly \
+              --mount type=bind,source="$PWD/worker/.git",target=/work/.git,readonly \
               --mount type=bind,source="$PWD/input",target=/input,readonly \
               --entrypoint /bin/sh --no-healthcheck worker-sandbox -c "$1"
           }
