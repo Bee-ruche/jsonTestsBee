@@ -1,0 +1,5 @@
+input 56
+"\u00e9\u07fF\u0800\ud7Ff\uE000\uD800\udc00\uDBFF\uDfFf"
+answer 0 24
+"é߿ࠀ퟿𐀀􏿿"
+
