@@ -1,0 +1,6 @@
+input 47
+#get a.1.b
+{"a": [10, {"b": [true, null]}, 30]}
+answer 0 12
+[true,null]
+
