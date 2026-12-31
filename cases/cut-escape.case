@@ -1,0 +1,5 @@
+input 5
+"\u00
+answer 1 26
+error unexpected-end at 5
+

@@ -1,0 +1,6 @@
+input 62
+#get ab
+{"a": 1, "abc": 2, "xb": 3, "ax": 4, "ab": 5, "ab": 6}
+answer 0 2
+5
+
