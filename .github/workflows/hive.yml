@@ -38,4 +38,6 @@ jobs:
       actions: write
     uses: Bee-ruche/hive/.github/workflows/next.yml@a1f78513b3e633cf0d9bf261f478c7d86341a79c
     with:
-      next_minutes: 20
+      # 0 while no task is open (31 December 2026): waiting between two runs would hold one of the organization's
+      # machines all day. Back to 20 with the next task published.
+      next_minutes: 0
